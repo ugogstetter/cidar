@@ -206,8 +206,8 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
             shiny::h4(shiny::textOutput("question_text")),
             shiny::conditionalPanel(condition = "(input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::textInput("comment", shiny::textOutput("comment_text"))),
             shiny::conditionalPanel(condition = "(output.submit_text != 'Submit final response')", shiny::actionButton("submit_button", shiny::textOutput("submit_text"))),
-            shiny::conditionalPanel(condition = "((input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("respond_again", "Submit response, then add another response to this question")),
-            shiny::conditionalPanel(condition = "((input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("skip", "Skip this question"))
+            shiny::conditionalPanel(condition = "(input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("respond_again", "Submit response, then add another response to this question")),
+            shiny::conditionalPanel(condition = "(input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("skip", "Skip this question"))
           )
         )
       ),
@@ -286,8 +286,8 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
             shiny::h4(shiny::textOutput("question_text")),
             shiny::conditionalPanel(condition = "(input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::textInput("comment", shiny::textOutput("comment_text"))),
             shiny::conditionalPanel(condition = "(output.submit_text != 'Submit final response')", shiny::actionButton("submit_button", shiny::textOutput("submit_text"))),
-            shiny::conditionalPanel(condition = "((input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("respond_again", "Submit response, then add another response to this question")),
-            shiny::conditionalPanel(condition = "((input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("skip", "Skip this question"))
+            shiny::conditionalPanel(condition = "(input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("respond_again", "Submit response, then add another response to this question")),
+            shiny::conditionalPanel(condition = "(input.submit_button > 0) && (output.submit_text != 'Submit final response')", shiny::actionButton("skip", "Skip this question"))
           )
         )
       ),
@@ -646,7 +646,7 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
                   })
                   
                 leaflet::leafletProxy("map") |>
-                  leaflet::clearGroup(group = c("collected points")) |>
+                  leaflet::clearGroup(group = "collected points") |>
                   leaflet::addAwesomeMarkers(data = selected_sheet, lat = ~latitude, lng = ~longitude, group = "collected points", label = ~lapply(comment, htmltools::HTML), icon = leaflet::awesomeIcons(icon = "map-marker", markerColor = community_data_color, iconColor = "black"))
                 }
                 
@@ -703,7 +703,7 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
                   }
                   
                   leaflet::leafletProxy("map") |>
-                    leaflet::clearGroup(group = c("collected points"))
+                    leaflet::clearGroup(group = "collected points")
                   
                   if (shapes_sf_features_exists == TRUE) {
                     shapes_sf_features <- shapes_sf_features |>
@@ -768,7 +768,7 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
                 })
 
                 leaflet::leafletProxy("map") |>
-                  leaflet::clearGroup(group = c("collected points"))
+                  leaflet::clearGroup(group = "collected points")
               }
             }
           },
@@ -781,7 +781,7 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
         })
 
         leaflet::leafletProxy("map") |>
-          leaflet::clearGroup(group = c("collected points"))
+          leaflet::clearGroup(group = "collected points")
       }
     })
     

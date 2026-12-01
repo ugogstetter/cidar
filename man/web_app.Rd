@@ -16,7 +16,8 @@ web_app(
   select_on_click = rep(FALSE, length(response_questions)),
   allow_multiple_responses = FALSE,
   allow_skips = FALSE,
-  creator_info = NULL
+  creator_info = NULL,
+  sheet_id = NULL
 )
 }
 \arguments{
@@ -86,6 +87,14 @@ respondents to skip questions.}
 
 \item{creator_info}{Optionally, provide a description of yourself/your organization
 or department/your contact info to display on the web app.}
+
+\item{sheet_id}{If you are running the web app locally, this parameter is optional,
+as the function will reliably create a new Google Sheet if you need one, or find a Google Sheet
+ID in your R environment if a sheet has already been created for this \code{project_name}.
+However, if you are running the web app on a server such as Posit Connect Cloud,
+supplying a \code{sheet_id} is required since the server may not reliably fetch IDs
+from the environment for sheets already created. To obtain the sheet ID corresponding
+to your supplied \code{project_name}, run \code{get_sheet_id()}.}
 }
 \description{
 Creates web app using the \link[shiny:shiny-package]{shiny} package,

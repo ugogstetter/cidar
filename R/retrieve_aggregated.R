@@ -1012,7 +1012,7 @@ schools_retrieval <- function(yrs, geog, state, geoselect) {
 }
 
 transit_retrieval <- function(yrs, geog, state, geoselect) {
-  retrieve_sf_1(features = "transit stops", yrs = yrs, geog = geog, geoselect = geoselect, state = state, types = list("transit stops" = NULL)) |>
+  retrieve_transit_stops(yrs = yrs, geog = geog, geoselect = geoselect, state = state, types = list("transit stops" = NULL), from_retrieve_aggregated = TRUE) |>
     dplyr::select(c(year, GEOID, land_sq_mi)) |>
     dplyr::group_by(year, GEOID) |>
     dplyr::mutate(estimate = round((dplyr::n()) / land_sq_mi, 2), moe = NA, variable = "transit stops") |>

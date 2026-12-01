@@ -14,12 +14,146 @@ leading_zeroes <- function(x, digits) {
 }
 leading_zeroes <- Vectorize(leading_zeroes)
 
-retrieve_sf_1 <- function(features, yrs, geog, geoselect, state, types) {
-  empty_sf <- sf::st_sf(features = character(), year = numeric(), name = character(), type = character(), address = character(), geometry = list(), crs = 4326)
-
-  sf_1 <- empty_sf
-
-  if ("parks" %in% features) {
+retrieve_parks <- function(yrs, geog, geoselect, state, types) {
+  
+  if (!(is.null(geog))) {
+    if (geog == "state") {
+      # geog can only be state if state is NULL, since state is always NULL for retrieve_point_polygon and geog is never state for retrieve_aggregated, so there's no risk of this repeating the code above again, I just don't think I can run them together as one thing since testing for NULL gets weird in those sorts of contexts
+      # geoselect cannot be NULL in this case, and GEOID is never needed
+      geog_state <- tigris::states(year = 2023) |>
+        dplyr::filter(STUSPS %in% geoselect)
+      
+      parks_intersect <- sf::st_transform(geog_state, crs = 4326)
+      
+      # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+      parks_filter <- suppressWarnings(sf::st_cast(parks_intersect, "POLYGON"))
+      
+      parks_filter <- transit_filter |>
+        dplyr::select(geometry) |>
+        sf::st_as_sfc()
+    }
+    
+    if (geog == "county") {
+      
+      if (!(is.null(geoselect))) {
+        # creating vector of state abbreviations just for requested counties so tigris call will run faster
+        county_states <- unique(as.vector(substr(geoselect, 1, 2)))
+        
+        county_states <- dplyr::case_when(county_states == "01" ~ "AL",
+                                          county_states == "02" ~ "AK",
+                                          county_states == "04" ~ "AZ",
+                                          county_states == "05" ~ "AR",
+                                          county_states == "06" ~ "CA",
+                                          county_states == "08" ~ "CO",
+                                          county_states == "09" ~ "CT",
+                                          county_states == "10" ~ "DE",
+                                          county_states == "11" ~ "DC",
+                                          county_states == "12" ~ "FL",
+                                          county_states == "13" ~ "GA",
+                                          county_states == "15" ~ "HI",
+                                          county_states == "16" ~ "ID",
+                                          county_states == "17" ~ "IL",
+                                          county_states == "18" ~ "IN",
+                                          county_states == "19" ~ "IA",
+                                          county_states == "20" ~ "KS",
+                                          county_states == "21" ~ "KY",
+                                          county_states == "22" ~ "LA",
+                                          county_states == "23" ~ "ME",
+                                          county_states == "24" ~ "MD",
+                                          county_states == "25" ~ "MA",
+                                          county_states == "26" ~ "MI",
+                                          county_states == "27" ~ "MN",
+                                          county_states == "28" ~ "MS",
+                                          county_states == "29" ~ "MO",
+                                          county_states == "30" ~ "MT",
+                                          county_states == "31" ~ "NE",
+                                          county_states == "32" ~ "NV",
+                                          county_states == "33" ~ "NH",
+                                          county_states == "34" ~ "NJ",
+                                          county_states == "35" ~ "NM",
+                                          county_states == "36" ~ "NY",
+                                          county_states == "37" ~ "NC",
+                                          county_states == "38" ~ "ND",
+                                          county_states == "39" ~ "OH",
+                                          county_states == "40" ~ "OK",
+                                          county_states == "41" ~ "OR",
+                                          county_states == "42" ~ "PA",
+                                          county_states == "44" ~ "RI",
+                                          county_states == "45" ~ "SC",
+                                          county_states == "46" ~ "SD",
+                                          county_states == "47" ~ "TN",
+                                          county_states == "48" ~ "TX",
+                                          county_states == "49" ~ "UT",
+                                          county_states == "50" ~ "VT",
+                                          county_states == "51" ~ "VA",
+                                          county_states == "53" ~ "WA",
+                                          county_states == "54" ~ "WV",
+                                          county_states == "55" ~ "WI",
+                                          county_states == "56" ~ "WY")
+        
+        transit_intersect <- county_geoids(state = county_states, sf = TRUE, land_area = TRUE) |>
+          dplyr::filter(GEOID %in% geoselect)
+        
+        # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+        transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+        
+        transit_filter <- transit_filter |>
+          dplyr::select(geometry) |>
+          sf::st_as_sfc()
+      }
+      
+      if (is.null(geoselect)) {
+        transit_intersect <- county_geoids(sf = TRUE, land_area = TRUE)
+      }
+    }
+    
+    if (geog == "cbsa") {
+      
+      if (!(is.null(geoselect))) {
+        transit_intersect <- cbsa_geoids(sf = TRUE, land_area = TRUE) |>
+          dplyr::filter(GEOID %in% geoselect)
+        
+        # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+        transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+        
+        transit_filter <- transit_filter |>
+          dplyr::select(geometry) |>
+          sf::st_as_sfc()
+      }
+      
+      if (is.null(geoselect)) {
+        transit_intersect <- cbsa_geoids(sf = TRUE, land_area = TRUE)
+      }
+    }
+    
+    if (geog == "place") {
+      
+      if (!(is.null(geoselect))) {
+        # creating vector of state abbreviations just for requested places so tigris call in place_geoids will run faster
+        place_states <- tigris::states(year = 2023) |>
+          dplyr::filter(GEOID %in% as.vector(substr(geoselect, 1, 2)))
+        
+        place_states <- as.vector(place_states$STUSPS)
+        
+        geog_place <- place_geoids(state = place_states, sf = TRUE, land_area = TRUE)
+        
+        transit_intersect <- geog_place |>
+          dplyr::filter(GEOID %in% geoselect)
+        
+        # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+        transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+        
+        transit_filter <- transit_filter |>
+          dplyr::select(geometry) |>
+          sf::st_as_sfc()
+      }
+      
+      if (is.null(geoselect)) {
+        transit_intersect <- place_geoids(sf = TRUE, land_area = TRUE)
+      }
+    }
+  }
+  
     parks <- arcgislayers::arc_select(arcgislayers::arc_open("https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/USA_Detailed_Parks/FeatureServer/0"), fields = c("NAME", "FEATTYPE"), where = if (!(is.null(types$parks))) {
       paste0("LOWER(FEATTYPE) IN ('", paste(types$parks, collapse = "', '"), "')")
     } else {
@@ -28,71 +162,16 @@ retrieve_sf_1 <- function(features, yrs, geog, geoselect, state, types) {
       dplyr::rename(name = NAME, type = FEATTYPE) |>
       dplyr::mutate(type = tolower(type), features = "parks", year = NA, address = NA, name = ifelse(name == " ", NA, name))
 
-
-    sf_1 <- rbind(sf_1, parks)
-  }
-
-  if ("transit stops" %in% features) {
-    # I must retrieve the 2 variables separately or the code doesn't work because of a bug in the arcgislayers package
-    transit_stops <- arcgislayers::arc_select(arcgislayers::arc_open("https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0"), fields = c("stop_name"))
-    transit_stops_2 <- as.data.frame(arcgislayers::arc_select(arcgislayers::arc_open("https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0"), fields = c("stop_type_text")))[c("stop_type_text")]
-    
-    transit_stops <- cbind(transit_stops, transit_stops_2)
-    
-    transit_stops <- transit_stops |>
-      dplyr::rename(name = stop_name, type = stop_type_text) |>
-      dplyr::mutate(type = dplyr::case_when(type == "" ~ "unknown",
-                                            .default = tolower(gsub("\"", "", gsub(";", "; ", type)))),
-                    features = "transit stops",
-                    year = NA,
-                    address = NA,
-                    name = ifelse(name == "-", NA, name))
-
-    if (!is.null(types$`transit stops`)) {
-      transit_stops_1 <- sf::st_sf(features = character(), year = numeric(), name = character(), type = character(), address = character(), geometry = list(), crs = 4326)
-
-      # removing any values in transit_stops where the types do not include the user-requested type(s)
-
-      for (i in 1:nrow(transit_stops)) {
-        row_types <- transit_stops$type[i]
-
-        row_types <- strsplit(row_types, "; ")[[1]]
-
-        match <- FALSE
-
-        for (n in row_types) {
-          if (n %in% types$`transit stops`) {
-            match <- TRUE
-          }
-        }
-
-        if (match == TRUE) {
-          transit_stops_1 <- rbind(transit_stops_1, transit_stops[i, ])
-        }
-      }
-
-      transit_stops <- transit_stops_1
-
-      row.names(transit_stops) <- 1:nrow(transit_stops)
-    }
-
-    sf_1 <- rbind(sf_1, transit_stops)
-  }
-  
-  sf_1 <- sf_1 |>
-    # creating a placeholder GEOID column and land area column for if geog is NULL or state
-    dplyr::mutate(GEOID = NA, land_sq_mi = NA)
-
   if (!is.null(state)) {
     geog_state <- tigris::states(year = 2023) |>
       dplyr::filter(STUSPS %in% state)
 
     geog_state <- sf::st_transform(geog_state, crs = 4326)
 
-    sf_1_intersect <- suppressWarnings(sf::st_intersection(sf_1, geog_state))
+    parks_intersect <- suppressWarnings(sf::st_intersection(parks, geog_state))
 
-    sf_1 <- sf_1 |>
-      dplyr::filter(row.names(sf_1) %in% rownames(sf_1_intersect))
+    parks <- parks |>
+      dplyr::filter(row.names(parks) %in% rownames(parks_intersect))
   }
 
   if (!(is.null(geog))) {
@@ -104,16 +183,13 @@ retrieve_sf_1 <- function(features, yrs, geog, geoselect, state, types) {
 
       geog_state <- sf::st_transform(geog_state, crs = 4326)
 
-      sf_1_intersect <- suppressWarnings(sf::st_intersection(sf_1, geog_state))
+      parks_intersect <- suppressWarnings(sf::st_intersection(parks, geog_state))
 
-      sf_1 <- sf_1 |>
-        dplyr::filter(row.names(sf_1) %in% rownames(sf_1_intersect))
+      parks <- parks |>
+        dplyr::filter(row.names(parks) %in% rownames(parks_intersect))
     }
 
     if (geog == "county") {
-      # removing GEOID and land area variables (which are currently all NAs) so there won't be a duplicate GEOID and area column in the output of st_intersection in addition to the one associated with county_geoids, which will be added into sf_1_intersect during st_intersection
-      sf_1 <- sf_1 |>
-        dplyr::select(!c(GEOID, land_sq_mi))
 
       if (!(is.null(geoselect))) {
         # creating vector of state abbreviations just for requested counties so tigris call will run faster
@@ -171,58 +247,52 @@ retrieve_sf_1 <- function(features, yrs, geog, geoselect, state, types) {
                                           county_states == "55" ~ "WI",
                                           county_states == "56" ~ "WY")
          
-        geog_county <- county_geoids(state = county_states, sf = TRUE, land_area = TRUE) |>
+        geog_county <- county_geoids(state = county_states, sf = TRUE) |>
           dplyr::filter(GEOID %in% geoselect)
       }
 
       if (is.null(geoselect)) {
-        geog_county <- county_geoids(sf = TRUE, land_area = TRUE)
+        geog_county <- county_geoids(sf = TRUE)
       }
 
-      sf_1_intersect <- suppressWarnings(sf::st_intersection(sf_1, geog_county))
+      parks_intersect <- suppressWarnings(sf::st_intersection(parks, geog_county))
 
-      sf_1 <- sf_1 |>
-        dplyr::mutate(row_name = as.numeric(row.names(sf_1))) |>
-        dplyr::filter(row.names(sf_1) %in% rownames(sf_1_intersect))
+      parks <- parks |>
+        dplyr::mutate(row_name = as.numeric(row.names(parks))) |>
+        dplyr::filter(row.names(parks) %in% rownames(parks_intersect))
 
-      sf_1_intersect <- sf_1_intersect |>
-        dplyr::mutate(row_name = trunc(as.numeric(rownames(sf_1_intersect))))
+      parks_intersect <- parks_intersect |>
+        dplyr::mutate(row_name = trunc(as.numeric(rownames(parks_intersect))))
 
-      sf_1 <- dplyr::right_join(sf_1, as.data.frame(sf_1_intersect)[c("GEOID", "land_sq_mi", "row_name")], by = dplyr::join_by(row_name)) |>
+      parks <- dplyr::right_join(parks, as.data.frame(parks_intersect)["row_name"], by = dplyr::join_by(row_name)) |>
         dplyr::select(!row_name)
     }
 
     if (geog == "cbsa") {
-      # removing GEOID and land area variables (which are currently all NAs) so there won't be a duplicate GEOID column in the output of st_intersection in addition to the one associated with cbsa_geoids, which will be added into sf_1_intersect during st_intersection
-      sf_1 <- sf_1 |>
-        dplyr::select(!c(GEOID, land_sq_mi))
 
       if (!(is.null(geoselect))) {
-        geog_cbsa <- cbsa_geoids(sf = TRUE, land_area = TRUE) |>
+        geog_cbsa <- cbsa_geoids(sf = TRUE) |>
           dplyr::filter(GEOID %in% geoselect)
       }
 
       if (is.null(geoselect)) {
-        geog_cbsa <- cbsa_geoids(sf = TRUE, land_area = TRUE)
+        geog_cbsa <- cbsa_geoids(sf = TRUE)
       }
 
-      sf_1_intersect <- suppressWarnings(sf::st_intersection(sf_1, geog_cbsa))
+      parks_intersect <- suppressWarnings(sf::st_intersection(parks, geog_cbsa))
 
-      sf_1 <- sf_1 |>
-        dplyr::mutate(row_name = as.numeric(row.names(sf_1))) |>
-        dplyr::filter(row.names(sf_1) %in% rownames(sf_1_intersect))
+      parks <- parks |>
+        dplyr::mutate(row_name = as.numeric(row.names(parks))) |>
+        dplyr::filter(row.names(parks) %in% rownames(parks_intersect))
       
-      sf_1_intersect <- sf_1_intersect |>
-        dplyr::mutate(row_name = trunc(as.numeric(rownames(sf_1_intersect))))
+      parks_intersect <- parks_intersect |>
+        dplyr::mutate(row_name = trunc(as.numeric(rownames(parks_intersect))))
       
-      sf_1 <- dplyr::right_join(sf_1, as.data.frame(sf_1_intersect)[c("GEOID", "land_sq_mi", "row_name")], by = dplyr::join_by(row_name)) |>
+      parks <- dplyr::right_join(parks, as.data.frame(parks_intersect)["row_name"], by = dplyr::join_by(row_name)) |>
         dplyr::select(!row_name)
     }
 
     if (geog == "place") {
-      # removing GEOID and land area variables (which are currently all NAs) so there won't be a duplicate GEOID column in the output of st_intersection in addition to the one associated with place_geoids, which will be added into sf_1_intersect during st_intersection
-      sf_1 <- sf_1 |>
-        dplyr::select(!c(GEOID, land_sq_mi))
 
       if (!(is.null(geoselect))) {
         # creating vector of state abbreviations just for requested places so tigris call in place_geoids will run faster
@@ -231,31 +301,311 @@ retrieve_sf_1 <- function(features, yrs, geog, geoselect, state, types) {
 
         place_states <- as.vector(place_states$STUSPS)
 
-        geog_place <- place_geoids(state = place_states, sf = TRUE, land_area = TRUE)
+        geog_place <- place_geoids(state = place_states, sf = TRUE)
 
         geog_place <- geog_place |>
           dplyr::filter(GEOID %in% geoselect)
       }
 
       if (is.null(geoselect)) {
-        geog_place <- place_geoids(sf = TRUE, land_area = TRUE)
+        geog_place <- place_geoids(sf = TRUE)
       }
 
-      sf_1_intersect <- suppressWarnings(sf::st_intersection(sf_1, geog_place))
+      parks_intersect <- suppressWarnings(sf::st_intersection(parks, geog_place))
 
-      sf_1 <- sf_1 |>
-        dplyr::mutate(row_name = as.numeric(row.names(sf_1))) |>
-        dplyr::filter(row.names(sf_1) %in% rownames(sf_1_intersect))
+      parks <- parks |>
+        dplyr::mutate(row_name = as.numeric(row.names(parks))) |>
+        dplyr::filter(row.names(parks) %in% rownames(parks_intersect))
       
-      sf_1_intersect <- sf_1_intersect |>
-        dplyr::mutate(row_name = trunc(as.numeric(rownames(sf_1_intersect))))
+      parks_intersect <- parks_intersect |>
+        dplyr::mutate(row_name = trunc(as.numeric(rownames(parks_intersect))))
       
-      sf_1 <- dplyr::right_join(sf_1, as.data.frame(sf_1_intersect)[c("GEOID", "land_sq_mi", "row_name")], by = dplyr::join_by(row_name)) |>
+      parks <- dplyr::right_join(parks, as.data.frame(parks_intersect)["row_name"], by = dplyr::join_by(row_name)) |>
         dplyr::select(!row_name)
     }
   }
+  
+    parks <- parks |>
+      # removing duplicate rows, which can occur if parks extend across multiple geographic areas
+      dplyr::group_by_all() |>
+      dplyr::slice_head(n = 1) |>
+      dplyr::ungroup()
 
-  return(sf_1)
+  return(parks)
+}
+
+retrieve_transit_stops <- function(yrs, geog, geoselect, state, types, from_retrieve_aggregated) {
+  
+  # setting transit_filter to NULL by default, in case data for the entire country is requested
+  transit_filter <- NULL
+  
+  # setting transit_intersect to NULL by default, in case data for the entire country is requested
+  transit_intersect <- NULL
+  
+  if (!is.null(state)) {
+    geog_state <- tigris::states(year = 2023) |>
+      dplyr::filter(STUSPS %in% state)
+    
+    transit_intersect <- sf::st_transform(geog_state, crs = 4326)
+    
+    # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+    transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+    
+    transit_filter <- transit_filter |>
+      dplyr::select(geometry) |>
+      sf::st_as_sfc()
+  }
+  
+  if (!(is.null(geog))) {
+    if (geog == "state") {
+      # geog can only be state if state is NULL, since state is always NULL for retrieve_point_polygon and geog is never state for retrieve_aggregated, so there's no risk of this repeating the code above again, I just don't think I can run them together as one thing since testing for NULL gets weird in those sorts of contexts
+      # geoselect cannot be NULL in this case, and GEOID is never needed
+      geog_state <- tigris::states(year = 2023) |>
+        dplyr::filter(STUSPS %in% geoselect)
+      
+      transit_intersect <- sf::st_transform(geog_state, crs = 4326)
+      
+      # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+      transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+      
+      transit_filter <- transit_filter |>
+        dplyr::select(geometry) |>
+        sf::st_as_sfc()
+    }
+    
+    if (geog == "county") {
+      
+      if (!(is.null(geoselect))) {
+        # creating vector of state abbreviations just for requested counties so tigris call will run faster
+        county_states <- unique(as.vector(substr(geoselect, 1, 2)))
+        
+        county_states <- dplyr::case_when(county_states == "01" ~ "AL",
+                                          county_states == "02" ~ "AK",
+                                          county_states == "04" ~ "AZ",
+                                          county_states == "05" ~ "AR",
+                                          county_states == "06" ~ "CA",
+                                          county_states == "08" ~ "CO",
+                                          county_states == "09" ~ "CT",
+                                          county_states == "10" ~ "DE",
+                                          county_states == "11" ~ "DC",
+                                          county_states == "12" ~ "FL",
+                                          county_states == "13" ~ "GA",
+                                          county_states == "15" ~ "HI",
+                                          county_states == "16" ~ "ID",
+                                          county_states == "17" ~ "IL",
+                                          county_states == "18" ~ "IN",
+                                          county_states == "19" ~ "IA",
+                                          county_states == "20" ~ "KS",
+                                          county_states == "21" ~ "KY",
+                                          county_states == "22" ~ "LA",
+                                          county_states == "23" ~ "ME",
+                                          county_states == "24" ~ "MD",
+                                          county_states == "25" ~ "MA",
+                                          county_states == "26" ~ "MI",
+                                          county_states == "27" ~ "MN",
+                                          county_states == "28" ~ "MS",
+                                          county_states == "29" ~ "MO",
+                                          county_states == "30" ~ "MT",
+                                          county_states == "31" ~ "NE",
+                                          county_states == "32" ~ "NV",
+                                          county_states == "33" ~ "NH",
+                                          county_states == "34" ~ "NJ",
+                                          county_states == "35" ~ "NM",
+                                          county_states == "36" ~ "NY",
+                                          county_states == "37" ~ "NC",
+                                          county_states == "38" ~ "ND",
+                                          county_states == "39" ~ "OH",
+                                          county_states == "40" ~ "OK",
+                                          county_states == "41" ~ "OR",
+                                          county_states == "42" ~ "PA",
+                                          county_states == "44" ~ "RI",
+                                          county_states == "45" ~ "SC",
+                                          county_states == "46" ~ "SD",
+                                          county_states == "47" ~ "TN",
+                                          county_states == "48" ~ "TX",
+                                          county_states == "49" ~ "UT",
+                                          county_states == "50" ~ "VT",
+                                          county_states == "51" ~ "VA",
+                                          county_states == "53" ~ "WA",
+                                          county_states == "54" ~ "WV",
+                                          county_states == "55" ~ "WI",
+                                          county_states == "56" ~ "WY")
+        
+        transit_intersect <- county_geoids(state = county_states, sf = TRUE, land_area = TRUE) |>
+          dplyr::filter(GEOID %in% geoselect)
+        
+        # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+        transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+        
+        transit_filter <- transit_filter |>
+          dplyr::select(geometry) |>
+          sf::st_as_sfc()
+      }
+      
+      if (is.null(geoselect)) {
+        transit_intersect <- county_geoids(sf = TRUE, land_area = TRUE)
+      }
+    }
+    
+    if (geog == "cbsa") {
+      
+      if (!(is.null(geoselect))) {
+        transit_intersect <- cbsa_geoids(sf = TRUE, land_area = TRUE) |>
+          dplyr::filter(GEOID %in% geoselect)
+        
+        # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+        transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+        
+        transit_filter <- transit_filter |>
+          dplyr::select(geometry) |>
+          sf::st_as_sfc()
+      }
+      
+      if (is.null(geoselect)) {
+        transit_intersect <- cbsa_geoids(sf = TRUE, land_area = TRUE)
+      }
+    }
+    
+    if (geog == "place") {
+      
+      if (!(is.null(geoselect))) {
+        # creating vector of state abbreviations just for requested places so tigris call in place_geoids will run faster
+        place_states <- tigris::states(year = 2023) |>
+          dplyr::filter(GEOID %in% as.vector(substr(geoselect, 1, 2)))
+        
+        place_states <- as.vector(place_states$STUSPS)
+        
+        geog_place <- place_geoids(state = place_states, sf = TRUE, land_area = TRUE)
+        
+        transit_intersect <- geog_place |>
+          dplyr::filter(GEOID %in% geoselect)
+        
+        # using st_cast in case of multipolygon geometries (otherwise they will cause issues when I try to filter to them when retrieving the ArcGIS data)
+        transit_filter <- suppressWarnings(sf::st_cast(transit_intersect, "POLYGON"))
+        
+        transit_filter <- transit_filter |>
+          dplyr::select(geometry) |>
+          sf::st_as_sfc()
+      }
+      
+      if (is.null(geoselect)) {
+        transit_intersect <- place_geoids(sf = TRUE, land_area = TRUE)
+      }
+    }
+  }
+  
+  if (is.null(transit_filter)) {
+    
+    # I should retrieve the 2 variables separately or the code is less likely to work because of a bug in the arcgislayers package
+    transit_stops <- tryCatch(
+      expr = {
+        arcgislayers::arc_select(
+          arcgislayers::arc_open("https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0"),
+          fields = c("stop_name")
+        )
+      },
+      error = function(e) {stop("There was an error in retrieving transit stops data. This is likely due to requesting a larger geographic area than the `arcgislayers` package (one of `cidar`'s dependencies) can handle. You can try running the same query again or requesting data for a smaller geographic area.")}
+    )
+    
+    transit_stops_df <- tryCatch(
+      expr = {
+        as.data.frame(
+          arcgislayers::arc_select(
+            arcgislayers::arc_open("https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0"),
+            fields = c("stop_type_text")
+          )
+        )[c("stop_type_text")]
+      },
+      error = function(e) {stop("There was an error in retrieving transit stops data. This is likely due to requesting a larger geographic area than the `arcgislayers` package (one of `cidar`'s dependencies) can handle. You can try running the same query again or requesting data for a smaller geographic area.")}
+    )
+    
+    transit_stops <- cbind(transit_stops, transit_stops_df)
+    
+  } else {
+    
+    # creating empty datasets to rbind to
+    transit_stops <- sf::st_sf(stop_name = character(), geometry = list(), crs = 4326)
+    transit_stops_empty <- transit_stops
+    
+  # running for every feature in the transit_filter geometry since these features can't be combined in some cases
+  for (i in 1:length(transit_filter)) {
+    
+  transit_stops_1 <- suppressMessages(tryCatch(
+    expr = {
+      arcgislayers::arc_select(
+      arcgislayers::arc_open("https://services.arcgis.com/xOi1kZaI0eWDREZv/ArcGIS/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0"),
+      fields = c("stop_name", "stop_type_text"),
+      filter_geom = transit_filter[i]
+      )
+    },
+    error = function(e) {stop("There was an error in retrieving transit stops data. This is likely due to requesting a larger geographic area than the `arcgislayers` package (one of `cidar`'s dependencies) can handle. You can try running the same query again or requesting data for a smaller geographic area.")}
+)
+)
+  
+  # because the dataset looks different and won't rbind correctly when no features are retrieved, I am changing any empty datasets to the empty dataset we started with
+  if (nrow(transit_stops_1) == 0) {
+    transit_stops_1 <- transit_stops_empty
+  }
+  
+  transit_stops <- rbind(transit_stops, transit_stops_1)
+  }
+  }
+  
+  transit_stops <- transit_stops |>
+    dplyr::rename(name = stop_name, type = stop_type_text) |>
+    dplyr::mutate(type = dplyr::case_when(type == "" ~ "unknown",
+                                          .default = tolower(gsub("\"", "", gsub(";", "; ", type)))),
+                  features = "transit stops",
+                  year = NA,
+                  address = NA,
+                  name = ifelse(name == "-", NA, name))
+  
+  if (!is.null(types$`transit stops`)) {
+    transit_stops_1 <- sf::st_sf(features = character(), year = numeric(), name = character(), type = character(), address = character(), geometry = list(), crs = 4326)
+    
+    # removing any values in transit_stops where the types do not include the user-requested type(s)
+    
+    for (i in 1:nrow(transit_stops)) {
+      row_types <- transit_stops$type[i]
+      
+      row_types <- strsplit(row_types, "; ")[[1]]
+      
+      match <- FALSE
+      
+      for (n in row_types) {
+        if (n %in% types$`transit stops`) {
+          match <- TRUE
+        }
+      }
+      
+      if (match == TRUE) {
+        transit_stops_1 <- rbind(transit_stops_1, transit_stops[i, ])
+      }
+    }
+    
+    transit_stops <- transit_stops_1
+    
+    row.names(transit_stops) <- 1:nrow(transit_stops)
+  }
+  
+  # adding GEOID and land area info if called from retrieve_aggregated
+  if (from_retrieve_aggregated == TRUE) {
+    
+    transit_stops_intersect <- suppressWarnings(sf::st_intersection(transit_stops, transit_intersect))
+    
+    transit_stops <- transit_stops |>
+      dplyr::mutate(row_name = as.numeric(row.names(transit_stops))) |>
+      dplyr::filter(row.names(transit_stops) %in% rownames(transit_stops_intersect))
+    
+    transit_stops_intersect <- transit_stops_intersect |>
+      dplyr::mutate(row_name = trunc(as.numeric(rownames(transit_stops_intersect))))
+    
+    transit_stops <- dplyr::right_join(transit_stops, as.data.frame(transit_stops_intersect)[c("GEOID", "land_sq_mi", "row_name")], by = dplyr::join_by(row_name)) |>
+      dplyr::select(!row_name)
+  }
+  
+  return(transit_stops)
+  
 }
 
 
@@ -1408,34 +1758,28 @@ retrieve_point_polygon.list <- function(features, yrs = 1999:2024, geog = NULL, 
   }
 
 
-  if (("parks" %in% features | "transit stops" %in% features) & is.null(yrs) & (no_zip_code == TRUE)) {
-    sf_1 <- retrieve_sf_1(features, yrs, geog, geoselect, state = NULL, types) |>
-      # filtering out the GEOID and land area columns that were added for use with retrieve_aggregated
-      dplyr::select(!c(GEOID, land_sq_mi)) |>
-      # removing duplicate rows, which can occur if parks extend across multiple geographic areas, and are useful for using the function with retrieve_aggregated, but not useful with retrieve_point_polygon
-      dplyr::group_by_all() |>
-      dplyr::slice_head(n = 1) |>
-      dplyr::ungroup()
+  if (("parks" %in% features) & is.null(yrs) & (no_zip_code == TRUE)) {
+    parks <- retrieve_parks(yrs, geog, geoselect, state = NULL, types)
 
-    if (nrow(sf_1) == 0) {
-      if ("parks" %in% features) {
+    if (nrow(parks) == 0) {
         message("No parks are currently found corresponding to the given geography and type(s). The inputs provided are valid.")
-      }
-
-      if ("transit stops" %in% features) {
-        message("No transit stops are currently found corresponding to the given geography and type(s). The inputs provided are valid.")
-      }
     }
-  } else {
-    if ("parks" %in% features & (!is.null(yrs))) {
-      warning("Because their data source is continuously updated, the `parks` features are only retrievable when `yrs` is set to `NULL`.")
+  } else {parks <- empty_sf}
+  
+  if ("parks" %in% features & (!is.null(yrs))) {
+    warning("Because their data source is continuously updated, the `parks` features are only retrievable when `yrs` is set to `NULL`.")
+  }
+  
+  if (("transit stops" %in% features) & is.null(yrs) & (no_zip_code == TRUE)) {
+    transit_stops <- retrieve_transit_stops(yrs, geog, geoselect, state = NULL, types, from_retrieve_aggregated = FALSE)
+    
+    if (nrow(transit_stops) == 0) {
+      message("No transit stops are currently found corresponding to the given geography and type(s). The inputs provided are valid.")
     }
-
-    if ("transit stops" %in% features & (!is.null(yrs))) {
-      warning("Because their data source is continuously updated, the `transit stops` features are only retrievable when `yrs` is set to `NULL`.")
-    }
-
-    sf_1 <- empty_sf
+  } else {transit_stops <- empty_sf}
+  
+  if ("transit stops" %in% features & (!is.null(yrs))) {
+    warning("Because their data source is continuously updated, the `transit stops` features are only retrievable when `yrs` is set to `NULL`.")
   }
 
   if (is.null(yrs)) {
@@ -1511,8 +1855,16 @@ retrieve_point_polygon.list <- function(features, yrs = 1999:2024, geog = NULL, 
   } else {
     crashes_yrs <- yrs[yrs %in% 1999:2024]
   }
+  
+  not_zip_code <- TRUE
+  
+  if (!is.null(geog)) {
+    if (geog == "zip code") {
+      not_zip_code <- FALSE
+    }
+  }
 
-  if ("fatal crashes" %in% features & length(crashes_yrs) != 0 & geog != "zip code") {
+  if ("fatal crashes" %in% features & length(crashes_yrs) != 0 & not_zip_code == TRUE) {
     crashes <- retrieve_crashes(crashes_yrs, geog, geoselect, state = NULL, types) |>
       # filtering out the GEOID column that was added for use with retrieve_aggregated
       dplyr::select(!GEOID)
@@ -1527,10 +1879,10 @@ retrieve_point_polygon.list <- function(features, yrs = 1999:2024, geog = NULL, 
     crashes <- empty_sf
   }
 
-  if (nrow(sf_1) == 0 & nrow(schools) == 0 & nrow(libraries) == 0 & nrow(nonprofits) == 0 & nrow(crashes) == 0) {
+  if (nrow(parks) == 0 & nrow(transit_stops) == 0 & nrow(schools) == 0 & nrow(libraries) == 0 & nrow(nonprofits) == 0 & nrow(crashes) == 0) {
     sf_all <- empty_sf
   } else {
-    sf_all <- rbind(sf_1, schools, libraries, nonprofits, crashes)
+    sf_all <- rbind(parks, transit_stops, schools, libraries, nonprofits, crashes)
   }
 
   if (dataset_info == TRUE) {
