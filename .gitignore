@@ -35,3 +35,5 @@ po/*~
 rsconnect/
 .secrets
 inst/doc
+# ignoring test files for now
+tests/
