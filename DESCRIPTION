@@ -3,7 +3,7 @@ Title: cidar (Community-Involved Data Analysis in R): A Package for Retrieving E
 Version: 0.0.1
 Authors@R: 
     person("Úna E.", "Gogstetter", , "unagogstetter@gmail.com", role = c("aut", "cre"))
-Description: 
+Description: `cidar` is an R package named with the acronym "Community-Involved Data Analysis in R". `cidar` was created for use by nonprofit staff, city planners, and anyone else within the United States interested in accessing, sharing, visualizing, and/or collecting data on their city or neighborhood. `cidar` seeks to make retrieval of existing data, merging of existing datasets, sharing of existing data, and collection of new data more accessible for individuals with limited time, resources, and data expertise.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
