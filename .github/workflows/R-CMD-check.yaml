@@ -27,6 +27,8 @@ jobs:
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      census_key_value: ${{ secrets.CENSUS_KEY_VALUE }}
+      bea_key_value: ${{ secrets.BEA_KEY_VALUE }}
       R_KEEP_PKG_SOURCE: yes
 
     steps:
