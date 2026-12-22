@@ -1,3 +1,5 @@
+globalVariables(c("id", "geom_type"))
+
 #' Creates Shiny app to assist in sharing and collecting community-focused data
 #' @description Creates web app using the [shiny][shiny::shiny-package] package,
 #'  with options for visualizing your existing data and analysis for community
@@ -218,7 +220,7 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
         shiny::tags$em("cidar"),
         "'s web_app function. ",
         shiny::tags$em("cidar"),
-        "is developed and maintained by Úna Gogstetter (Smith College '27J, B.A. Statistical and Data Sciences) and can be accessed on GitHub",
+        "is developed and maintained by \u00DAna Gogstetter (Smith College '27J, B.A. Statistical and Data Sciences) and can be accessed on GitHub",
         shiny::tags$a(href = "https://github.com/ugogstetter/cidar", 
                "here."),
         shiny::p(""),
@@ -258,7 +260,7 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
         shiny::tags$em("cidar"),
         "'s web_app function. ",
         shiny::tags$em("cidar"),
-        "is developed and maintained by Úna Gogstetter (Smith College '27J, B.A. Statistical and Data Sciences) and can be accessed on GitHub",
+        "is developed and maintained by \u00DAna Gogstetter (Smith College '27J, B.A. Statistical and Data Sciences) and can be accessed on GitHub",
         shiny::tags$a(href = "https://github.com/ugogstetter/cidar", 
                "here."),
         shiny::p(""),
@@ -298,7 +300,7 @@ web_app <- function(project_name, title, response_questions, shapefile_vars = NU
         shiny::tags$em("cidar"),
         "'s web_app function. ",
         shiny::tags$em("cidar"),
-        "is developed and maintained by Úna Gogstetter (Smith College '27J, B.A. Statistical and Data Sciences) and can be accessed on GitHub",
+        "is developed and maintained by \u00DAna Gogstetter (Smith College '27J, B.A. Statistical and Data Sciences) and can be accessed on GitHub",
         shiny::tags$a(href = "https://github.com/ugogstetter/cidar", 
                "here."),
         shiny::p(""),
