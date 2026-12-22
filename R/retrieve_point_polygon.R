@@ -1525,7 +1525,7 @@ retrieve_crashes <- function(crashes_yrs, geog, geoselect, state, types) {
 #' @export
 
 retrieve_point_polygon <- function(features, yrs = 1999:2024, geog = NULL, geoselect = NULL, dataset_info = TRUE) {
-  if (!(is.character(features)) & !(is.list(features))) {
+  if (!(is(features, "character")) & !(is(features, "list"))) {
     stop("`features` must be of class `character` or `list`.")
   }
 

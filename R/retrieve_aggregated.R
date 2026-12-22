@@ -1364,7 +1364,7 @@ voting_retrieval <- function(yrs, state, geoselect) {
 #' @export
 
 retrieve_aggregated <- function(vars, yrs = 1980:2024, geog, state = NULL, geoselect = NULL, vars_info = TRUE, sf = FALSE) {
-  if (!(is.character(vars)) & !(is.data.frame(vars))) {
+  if (!(is(vars, "character")) & !(is(vars, "data.frame"))) {
     stop("`vars` must be of class `character` or `data.frame`.")
   }
   
